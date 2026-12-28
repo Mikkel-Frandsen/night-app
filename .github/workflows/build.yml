@@ -7,10 +7,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
