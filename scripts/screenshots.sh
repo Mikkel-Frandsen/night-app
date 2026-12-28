@@ -6,7 +6,7 @@ out=$2
 bundle=com.mikkelfrandsen.nightapp
 mkdir -p "$out"
 
-phone=$(xcrun simctl list devices available 'iOS 26.1' | grep -E '^ +iPhone 17 \(' | grep -oE '[0-9A-F-]{36}' | head -1)
+phone=$(xcrun simctl list devices available 'iOS 26.2' | grep -E '^ +iPhone 17 \(' | grep -oE '[0-9A-F-]{36}' | head -1)
 xcrun simctl bootstatus "$phone" -b >/dev/null
 xcrun simctl status_bar "$phone" override --time 22:30 --batteryState charged --batteryLevel 100
 xcrun simctl install "$phone" "$app"

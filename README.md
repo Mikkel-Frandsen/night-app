@@ -2,7 +2,7 @@
 
 A small iPhone app that gets my phone and lights ready for bed with one tap.
 
-> Status: in development. The features below are the plan, not finished work.
+> Status: in development. Every must-have is written, but volume and Hue control still have to be tested on a real iPhone.
 
 ## Why
 Even the lowest volume step on my iPhone is too loud at night, and I dont want to fiddle, with the soundbar in bed. Furthermore my wife _can_ hear the stories, if it is **not** on the lowest setting; and as we know happy wife happy life. 
@@ -28,3 +28,19 @@ Payments, accounts and an App Store release.
 ## Known risks
 - Apple has no official way for apps to set the system volume. The usual workaround uses Apple's own volume slider and needs the app to be open.
 - Hue control over Bluetooth is reverse-engineered, so an update from Philips could break it.
+
+## Install
+1. Open the newest green run under [Actions](https://github.com/Mikkel-Frandsen/night-app/actions/workflows/build.yml) and download `NightApp.ipa` from its artifacts. You have to be signed in to GitHub.
+2. Install it with iloader or SideStore. With a free Apple ID it has to be refreshed every 7 days.
+
+## Add a light
+1. Turn the light on and stand close to it.
+2. If the light is already in the Hue app, open **Settings > Voice Assistants** there, choose Amazon Alexa or Google Home, and tap **Make Discoverable**. The Hue app keeps working afterwards.
+3. In Night, open **Settings > Add Light**, tap the light and accept the pairing request.
+
+Resetting a bulb gives it a new identity, so it has to be removed and added again.
+
+## How it works
+- **Volume:** `SpeakerVolume.swift` moves the slider inside Apple's `MPVolumeView`, then reads the volume back to check that it changed. It only touches the iPhone's own speaker and says so if sound is set to play somewhere else.
+- **Hue:** `HueBluetooth.swift` connects to each bulb for a moment, sends the command and disconnects. The protocol comes from [HueBLE](https://github.com/flip-dots/HueBLE) and [these notes](https://gist.github.com/shinyquagsire23/f7907fdf6b470200702e75a30135caf3).
+- **Build:** `.github/workflows/build.yml` makes the `.ipa`, runs the tests in the simulator and takes screenshots. The simulator has no Bluetooth or real speaker, so those screenshots use example data.
