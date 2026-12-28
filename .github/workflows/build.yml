@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  ipa:
+    name: Unsigned .ipa
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build for iPhone without signing
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project NightApp.xcodeproj -scheme NightApp -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            | grep -E 'error:|warning:|BUILD|\*\*'
+
+      - name: Package and check the .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/NightApp.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../NightApp.ipa Payload)
+          plist=build/ipa/Payload/NightApp.app/Info.plist
+          test "$(plutil -extract MinimumOSVersion raw "$plist")" = "26.0"
+          plutil -extract NSBluetoothAlwaysUsageDescription raw "$plist"
+          lipo -archs build/ipa/Payload/NightApp.app/NightApp | grep -qx arm64
+          ls -lh build/NightApp.ipa
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/NightApp.ipa
+          archive: false
+          if-no-files-found: error
+
+  test:
+    name: Tests and screenshots
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project NightApp.xcodeproj -scheme NightApp \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build \
+            | grep -E 'error:|warning:|✔|✘|Test run|\*\*'
+
+      - name: Take screenshots
+        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/NightApp.app build/screenshots
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: error
