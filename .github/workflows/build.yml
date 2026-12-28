@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+
+jobs:
+  ipa:
+    name: Unsigned .ipa
+    # The Apple silicon runners are often queued for a long time. The .ipa is the same either way.
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build for iPhone without signing
+        env:
+          PHILIPS_IDS: ${{ secrets.PHILIPS_IDS }}
+        run: |
+          [ -n "$PHILIPS_IDS" ] || echo "::warning::No PHILIPS_IDS secret, so this build has no purifier control."
+          set -o pipefail
+          xcodebuild build \
+            -project NightApp.xcodeproj -scheme NightApp -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            PHILIPS_IDS="$PHILIPS_IDS" CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            | grep -E 'error:|warning:|BUILD|\*\*'
+
+      - name: Package and check the .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/NightApp.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../NightApp.ipa Payload)
+          plist=build/ipa/Payload/NightApp.app/Info.plist
+          test "$(plutil -extract MinimumOSVersion raw "$plist")" = "26.0"
+          plutil -extract NSBluetoothAlwaysUsageDescription raw "$plist"
+          lipo -archs build/ipa/Payload/NightApp.app/NightApp | grep -qx arm64
+          ls -lh build/NightApp.ipa
+          echo "Philips IDs in this build: $(plutil -extract PhilipsIDs raw "$plist" | tr ',' '\n' | grep -c .)"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: build/NightApp.ipa
+          archive: false
+          if-no-files-found: error
+
+  test:
+    name: Tests and screenshots
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # A fresh runner can take a while to list its simulators.
+      - name: Start the simulator
+        run: |
+          for _ in {1..30}; do
+            phone=$(xcrun simctl list devices available 'iOS 26.2' | grep -E '^ +iPhone 17 \(' | grep -oE '[0-9A-F-]{36}' | head -1 || true)
+            [ -n "$phone" ] && break
+            sleep 10
+          done
+          xcrun simctl bootstatus "$phone" -b
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project NightApp.xcodeproj -scheme NightApp \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath build \
+            | grep -E 'error:|warning:|✔|✘|Test run|\*\*'
+
+      - name: Take screenshots
+        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/NightApp.app build/screenshots "$PHONE"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: build/screenshots
+          if-no-files-found: error
