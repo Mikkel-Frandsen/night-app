@@ -15,7 +15,7 @@ shot() {
   local name=$1
   shift
   xcrun simctl launch --terminate-running-process "$phone" "$bundle" "$@"
-  sleep 6
+  sleep 25 # The runner's simulator is slow to draw the first screen.
   xcrun simctl io "$phone" screenshot "$out/$name.png"
 }
 

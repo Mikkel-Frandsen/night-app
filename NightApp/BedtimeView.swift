@@ -62,7 +62,7 @@ struct BedtimeView: View {
             .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.tint(.accentColor).interactive(), in: .circle)
+        .glassEffect(.regular.tint(.moon).interactive(), in: .circle)
         .disabled(bedtime.isRunning)
         .accessibilityHint(summary)
     }
@@ -111,7 +111,9 @@ private struct StepList: View {
     }
 }
 
-private extension Color {
+extension Color {
+    /// Warm, because blue light is the last thing you want at bedtime.
+    static let moon = Color(red: 1, green: 0.72, blue: 0.42)
     static let nightTop = Color(red: 0.04, green: 0.05, blue: 0.14)
     static let nightBottom = Color(red: 0.13, green: 0.10, blue: 0.27)
 }

@@ -30,7 +30,7 @@ struct NightApp: App {
                 .environment(preferences)
                 .environment(bedtime)
                 .environment(hue)
-                .preferredColorScheme(.dark)
+                .tint(.moon)
         }
     }
 }
