@@ -16,12 +16,9 @@ env:
 
 jobs:
   ipa:
-    name: Unsigned .ipa (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel, macos-26-intel]
-    runs-on: ${{ matrix.runner }}
+    name: Unsigned .ipa
+    # The Apple silicon runners are often queued for a long time. The .ipa is the same either way.
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -40,22 +37,23 @@ jobs:
         run: |
           mkdir -p build/ipa/Payload
           cp -R build/Build/Products/Release-iphoneos/NightApp.app build/ipa/Payload/
-          (cd build/ipa && zip -qry ../NightApp-${{ matrix.runner }}.ipa Payload)
+          (cd build/ipa && zip -qry ../NightApp.ipa Payload)
           plist=build/ipa/Payload/NightApp.app/Info.plist
           test "$(plutil -extract MinimumOSVersion raw "$plist")" = "26.0"
           plutil -extract NSBluetoothAlwaysUsageDescription raw "$plist"
           lipo -archs build/ipa/Payload/NightApp.app/NightApp | grep -qx arm64
-          ls -lh build/NightApp-${{ matrix.runner }}.ipa
+          ls -lh build/NightApp.ipa
 
       - uses: actions/upload-artifact@v7
         with:
-          path: build/NightApp-${{ matrix.runner }}.ipa
+          path: build/NightApp.ipa
           archive: false
           if-no-files-found: error
 
   test:
     name: Tests and screenshots
-    runs-on: macos-15
+    # This image has the iOS 26.1 simulator.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
