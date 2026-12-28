@@ -2,7 +2,9 @@
 
 A small iPhone app that gets my phone and lights ready for bed with one tap.
 
-> Status: in development. Every must-have is written, but volume and Hue control still have to be tested on a real iPhone.
+> Status: every must-have is built and works on an iPhone with iOS 26.1 and a Hue light strip.
+
+<img src="docs/screenshots/done.jpg" width="240" alt="Night after tapping Bedtime"> <img src="docs/screenshots/settings.jpg" width="240" alt="Settings for volume and lights">
 
 ## Why
 Even the lowest volume step on my iPhone is too loud at night, and I dont want to fiddle, with the soundbar in bed. Furthermore my wife _can_ hear the stories, if it is **not** on the lowest setting; and as we know happy wife happy life. 
