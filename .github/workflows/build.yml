@@ -53,16 +53,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # A fresh runner can take a while to list its simulators.
+      - name: Start the simulator
+        run: |
+          for _ in {1..30}; do
+            phone=$(xcrun simctl list devices available 'iOS 26.2' | grep -E '^ +iPhone 17 \(' | grep -oE '[0-9A-F-]{36}' | head -1 || true)
+            [ -n "$phone" ] && break
+            sleep 10
+          done
+          xcrun simctl bootstatus "$phone" -b
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+
       - name: Run unit tests
         run: |
           set -o pipefail
           xcodebuild test \
             -project NightApp.xcodeproj -scheme NightApp \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -derivedDataPath build \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath build \
             | grep -E 'error:|warning:|✔|✘|Test run|\*\*'
 
       - name: Take screenshots
-        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/NightApp.app build/screenshots
+        run: scripts/screenshots.sh build/Build/Products/Debug-iphonesimulator/NightApp.app build/screenshots "$PHONE"
 
       - uses: actions/upload-artifact@v7
         with:
