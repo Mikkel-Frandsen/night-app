@@ -14,6 +14,14 @@ enum Hue {
     /// One byte: 1...254.
     static let brightness = CBUUID(string: "932C32BD-0003-47A2-835A-A8D455B859DD")
 
+    /// Several settings in one write, each as type, length and value.
+    static let combined = CBUUID(string: "932C32BD-0007-47A2-835A-A8D455B859DD")
+
+    /// Turns the light on at a brightness in one go, so a light that was off doesn't flash at its old one.
+    static func onPacket(_ brightness: UInt8) -> [UInt8] {
+        [1, 1, 1, 2, 1, brightness]
+    }
+
     static func brightnessByte(_ level: Double) -> UInt8 {
         UInt8(min(max((level * 254).rounded(), 1), 254))
     }
@@ -86,17 +94,28 @@ final class HueBluetooth: NSObject, LightControl {
 
     func apply(_ light: SavedLight) async throws -> LightResult {
         try await withConnection(to: light.id) { connection in
-            let isOn = try await connection.read(Hue.power, while: "reading its state").first == 1
-            // Dimming must not turn on a light that's already off.
-            guard isOn else { return .alreadyOff }
             switch light.action {
             case .turnOff:
-                try await connection.write(0, to: Hue.power, while: "turning off")
+                try await connection.write([0], to: Hue.power, while: "turning off")
                 return .turnedOff
             case .dim:
-                try await connection.write(Hue.brightnessByte(light.brightness), to: Hue.brightness, while: "dimming")
+                let level = Hue.brightnessByte(light.brightness)
+                do {
+                    try await connection.write(Hue.onPacket(level), to: Hue.combined, while: "dimming")
+                } catch HueError.failed {
+                    // Some lights lack the combined control.
+                    try await connection.write([1], to: Hue.power, while: "turning on")
+                    try await connection.write([level], to: Hue.brightness, while: "dimming")
+                }
                 return .dimmed(light.brightness)
             }
+        }
+    }
+
+    /// Turns the light on at the brightness it last had.
+    func turnOn(_ light: SavedLight) async throws {
+        try await withConnection(to: light.id) { connection in
+            try await connection.write([1], to: Hue.power, while: "turning on")
         }
     }
 
@@ -205,9 +224,9 @@ final class HueConnection: NSObject, CBPeripheralDelegate {
         return try await perform(step, timeout: timeout) { peripheral.readValue(for: characteristic) } ?? Data()
     }
 
-    func write(_ byte: UInt8, to id: CBUUID, while step: String) async throws {
+    func write(_ bytes: [UInt8], to id: CBUUID, while step: String) async throws {
         let characteristic = try find(id, step)
-        try await perform(step) { peripheral.writeValue(Data([byte]), for: characteristic, type: .withResponse) }
+        try await perform(step) { peripheral.writeValue(Data(bytes), for: characteristic, type: .withResponse) }
     }
 
     func finish(_ result: Result<Data?, Error>) {

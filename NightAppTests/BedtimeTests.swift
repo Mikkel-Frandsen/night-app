@@ -38,6 +38,11 @@ struct BedtimeTests {
         #expect(second.lights == [light])
     }
 
+    /// The same bytes as HueBLE's set_effect(power=True, brightness=25).
+    @Test func dimmingAlsoTurnsTheLightOn() {
+        #expect(Hue.onPacket(Hue.brightnessByte(0.1)) == [0x01, 0x01, 0x01, 0x02, 0x01, 0x19])
+    }
+
     /// The first two are what an iPhone on iOS 26.1 reported.
     @Test(arguments: [(0, 0.015, true), (0.05, 0.03, true), (0.05, 0.05, true), (0.5, 0.03, false)]
         as [(Float, Double, Bool)])

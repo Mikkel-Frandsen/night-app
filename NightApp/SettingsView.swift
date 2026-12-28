@@ -46,7 +46,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Hue lights")
                 } footer: {
-                    Text("Lights that are already off stay off.")
+                    Text("Dimming also turns on a light that is off.")
                 }
             }
             .navigationTitle("Settings")
@@ -76,7 +76,7 @@ struct LightView: View {
     @Binding var light: SavedLight
 
     @Environment(HueBluetooth.self) private var hue
-    @State private var isTesting = false
+    @State private var isRunning = false
     @State private var result: String?
 
     var body: some View {
@@ -102,21 +102,27 @@ struct LightView: View {
                 }
             }
             Section {
-                Button(isTesting ? "Trying…" : "Try It Now", action: test)
-                    .disabled(isTesting)
+                Button("Try It Now") { run { try await hue.apply(light).text } }
+                Button("Turn On") {
+                    run {
+                        try await hue.turnOn(light)
+                        return "On"
+                    }
+                }
             } footer: {
-                if let result { Text(result) }
+                Text(isRunning ? "Working…" : result ?? "")
             }
+            .disabled(isRunning)
         }
         .navigationTitle(light.name)
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func test() {
-        isTesting = true
+    private func run(_ command: @escaping () async throws -> String) {
+        isRunning = true
         Task {
-            do { result = try await hue.apply(light).text } catch { result = error.localizedDescription }
-            isTesting = false
+            do { result = try await command() } catch { result = error.localizedDescription }
+            isRunning = false
         }
     }
 }

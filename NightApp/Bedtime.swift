@@ -9,12 +9,11 @@ protocol LightControl {
 }
 
 enum LightResult: Equatable {
-    case turnedOff, alreadyOff, dimmed(Double)
+    case turnedOff, dimmed(Double)
 
     var text: String {
         switch self {
         case .turnedOff: "Off"
-        case .alreadyOff: "Already off"
         case .dimmed(let level): "Dimmed to \(level.percent)"
         }
     }
