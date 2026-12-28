@@ -42,6 +42,7 @@ jobs:
           plutil -extract NSBluetoothAlwaysUsageDescription raw "$plist"
           lipo -archs build/ipa/Payload/NightApp.app/NightApp | grep -qx arm64
           ls -lh build/NightApp.ipa
+          echo "Philips IDs in this build: $(plutil -extract PhilipsIDs raw "$plist" | tr ',' '\n' | grep -c .)"
 
       - uses: actions/upload-artifact@v7
         with:
