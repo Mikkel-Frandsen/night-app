@@ -1,0 +1,60 @@
+import Foundation
+import Testing
+@testable import NightApp
+
+@MainActor
+struct BedtimeTests {
+    private func preferences() -> Preferences {
+        Preferences(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+    }
+
+    @Test func volumeStillChangesWhenALightCannotBeReached() async {
+        let volume = FakeVolume()
+        let good = SavedLight(id: UUID(), name: "Good")
+        let bad = SavedLight(id: UUID(), name: "Bad")
+        let preferences = preferences()
+        preferences.volume = 0.02
+        preferences.lights = [bad, good]
+        let bedtime = Bedtime(volume: volume, lights: FakeLights(unreachable: bad.id))
+
+        await bedtime.run(preferences)
+
+        #expect(volume.level == 0.02)
+        #expect(bedtime.steps.map(\.failed) == [false, true, false])
+        #expect(bedtime.steps[1].outcome == .failed(HueError.unreachable.localizedDescription))
+        #expect(bedtime.hasFailure)
+        #expect(!bedtime.isRunning)
+    }
+
+    @Test func settingsAreRemembered() {
+        let suite = UserDefaults(suiteName: UUID().uuidString)!
+        let light = SavedLight(id: UUID(), name: "Lamp", action: .dim, brightness: 0.25)
+        let first = Preferences(defaults: suite)
+        first.volume = 0.015
+        first.lights = [light]
+
+        let second = Preferences(defaults: suite)
+        #expect(second.volume == 0.015)
+        #expect(second.lights == [light])
+    }
+
+    @Test(arguments: [(0, 1), (0.01, 3), (0.5, 127), (1, 254), (2, 254)] as [(Double, UInt8)])
+    func brightnessStaysInTheRangeTheBulbAccepts(level: Double, byte: UInt8) {
+        #expect(Hue.brightnessByte(level) == byte)
+    }
+}
+
+@MainActor
+private final class FakeVolume: VolumeControl {
+    var level: Double?
+    func set(_ level: Double) async throws { self.level = level }
+}
+
+@MainActor
+private struct FakeLights: LightControl {
+    let unreachable: UUID
+    func apply(_ light: SavedLight) async throws -> LightResult {
+        if light.id == unreachable { throw HueError.unreachable }
+        return .turnedOff
+    }
+}

@@ -12,12 +12,16 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 
 jobs:
   ipa:
-    name: Unsigned .ipa
-    runs-on: macos-26
+    name: Unsigned .ipa (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -36,22 +40,22 @@ jobs:
         run: |
           mkdir -p build/ipa/Payload
           cp -R build/Build/Products/Release-iphoneos/NightApp.app build/ipa/Payload/
-          (cd build/ipa && zip -qry ../NightApp.ipa Payload)
+          (cd build/ipa && zip -qry ../NightApp-${{ matrix.runner }}.ipa Payload)
           plist=build/ipa/Payload/NightApp.app/Info.plist
           test "$(plutil -extract MinimumOSVersion raw "$plist")" = "26.0"
           plutil -extract NSBluetoothAlwaysUsageDescription raw "$plist"
           lipo -archs build/ipa/Payload/NightApp.app/NightApp | grep -qx arm64
-          ls -lh build/NightApp.ipa
+          ls -lh build/NightApp-${{ matrix.runner }}.ipa
 
       - uses: actions/upload-artifact@v7
         with:
-          path: build/NightApp.ipa
+          path: build/NightApp-${{ matrix.runner }}.ipa
           archive: false
           if-no-files-found: error
 
   test:
     name: Tests and screenshots
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -61,7 +65,7 @@ jobs:
           set -o pipefail
           xcodebuild test \
             -project NightApp.xcodeproj -scheme NightApp \
-            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.1' -derivedDataPath build \
             | grep -E 'error:|warning:|✔|✘|Test run|\*\*'
 
       - name: Take screenshots
