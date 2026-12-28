@@ -74,3 +74,10 @@ jobs:
           name: screenshots
           path: build/screenshots
           if-no-files-found: error
+
+      - name: Print small screenshots to the log
+        run: |
+          for png in build/screenshots/*.png; do
+            sips -s format jpeg -s formatOptions 80 --resampleWidth 603 "$png" --out small.jpg >/dev/null
+            base64 -i small.jpg | fold -w 3000 | sed "s/^/IMG $(basename "$png" .png) /"
+          done
