@@ -38,18 +38,25 @@ final class SpeakerVolume: VolumeControl {
             throw VolumeError.otherOutput(output.portName)
         }
 
-        // The slider appears a moment after the view does and can ignore the first change.
-        var foundSlider = false
-        for _ in 0..<10 {
-            if let slider = view.subviews.lazy.compactMap({ $0 as? UISlider }).first {
-                foundSlider = true
-                slider.setValue(Float(level), animated: false)
-                slider.sendActions(for: .valueChanged)
-            }
+        // The slider appears a moment after the view does and can ignore the first change, so the
+        // level is set a few times before it's checked.
+        var actual: Double?
+        for attempt in 1...10 {
+            let slider = view.subviews.lazy.compactMap { $0 as? UISlider }.first
+            slider?.setValue(Float(level), animated: false)
+            slider?.sendActions(for: .valueChanged)
             try await Task.sleep(for: .milliseconds(150))
-            if abs(Double(session.outputVolume) - level) < 0.003 { return }
+            guard slider != nil else { continue }
+            actual = Double(session.outputVolume)
+            if attempt >= 3, Self.matches(reported: session.outputVolume, level) { return }
         }
-        throw foundSlider ? VolumeError.unchanged(Double(session.outputVolume)) : VolumeError.noSlider
+        throw actual.map(VolumeError.unchanged) ?? VolumeError.noSlider
+    }
+
+    /// iOS reports the level to apps rounded to the nearest 5%, so a finer match can't be checked:
+    /// https://developer.apple.com/forums/thread/756484
+    static func matches(reported: Float, _ level: Double) -> Bool {
+        abs(Double(reported) - level) < 0.026
     }
 }
 

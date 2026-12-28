@@ -41,7 +41,7 @@ enum HueError: LocalizedError, Equatable {
         case .unreachable:
             "Can't reach the light. Check that its switch is on and that it's nearby."
         case .pairing(let reason):
-            "The light refused to pair. Make it discoverable in the Hue app and add it again. (\(reason))"
+            "The light refused to pair. Make it discoverable in the Hue app, then add it again. (\(reason))"
         case .failed(let step, let reason):
             "The light stopped responding while \(step). (\(reason))"
         }

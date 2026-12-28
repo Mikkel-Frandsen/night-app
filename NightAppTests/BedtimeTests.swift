@@ -38,6 +38,13 @@ struct BedtimeTests {
         #expect(second.lights == [light])
     }
 
+    /// The first two are what an iPhone on iOS 26.1 reported.
+    @Test(arguments: [(0, 0.015, true), (0.05, 0.03, true), (0.05, 0.05, true), (0.5, 0.03, false)]
+        as [(Float, Double, Bool)])
+    func acceptsTheRoundedVolumeThatIOSReports(reported: Float, level: Double, matches: Bool) {
+        #expect(SpeakerVolume.matches(reported: reported, level) == matches)
+    }
+
     @Test(arguments: [(0, 1), (0.01, 3), (0.5, 127), (1, 254), (2, 254)] as [(Double, UInt8)])
     func brightnessStaysInTheRangeTheBulbAccepts(level: Double, byte: UInt8) {
         #expect(Hue.brightnessByte(level) == byte)
