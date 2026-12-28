@@ -29,6 +29,7 @@ struct PhilipsTests {
         #expect(state == PurifierState(isOn: true, mode: 17))
         #expect(state.matches(.sleep))
         #expect(!state.matches(.turbo))
+        #expect(!state.matches(.medium))
         #expect(!state.matches(.turnOff))
     }
 

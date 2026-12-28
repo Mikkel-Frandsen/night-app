@@ -2,11 +2,12 @@ import Foundation
 
 struct SavedPurifier: Codable, Hashable {
     enum Action: String, Codable, CaseIterable {
-        case sleep, turbo, turnOff
+        case sleep, medium, turbo, turnOff
 
         var title: String {
             switch self {
             case .sleep: "Sleep"
+            case .medium: "Medium"
             case .turbo: "Turbo"
             case .turnOff: "Turn Off"
             }
@@ -39,9 +40,9 @@ final class PhilipsPurifier: PurifierControl {
             if state.matches(purifier.action) { return purifier.action == .turnOff ? "Off" : purifier.action.title }
             switch purifier.action {
             case .turnOff: try connection.setPower(false)
-            case .sleep, .turbo:
+            case .sleep, .medium, .turbo:
                 if state.isOn != true { try connection.setPower(true) }
-                try connection.setMode(PurifierState.mode(purifier.action))
+                if let mode = PurifierState.mode(purifier.action) { try connection.setMode(mode) }
             }
             connection.forgetState()
             try await Task.sleep(for: .seconds(1))
@@ -57,7 +58,15 @@ struct PurifierState: Equatable {
     var isOn: Bool?
     var mode: Int?
 
-    static func mode(_ action: SavedPurifier.Action) -> Int { action == .turbo ? 18 : 17 }
+    /// The AC0650 has these three speeds and no automatic mode.
+    static func mode(_ action: SavedPurifier.Action) -> Int? {
+        switch action {
+        case .sleep: 17
+        case .medium: 1
+        case .turbo: 18
+        case .turnOff: nil
+        }
+    }
 
     func matches(_ action: SavedPurifier.Action) -> Bool {
         action == .turnOff ? isOn == false : isOn == true && mode == Self.mode(action)
@@ -166,7 +175,7 @@ final class PurifierConnection {
         socket.send(.data(packet)) { [weak self] error in
             guard let error else { return }
             let reason = error.localizedDescription
-            Task { @MainActor in self?.fail("sending", reason) }
+            Task { @MainActor [weak self] in self?.fail("sending", reason) }
         }
     }
 
