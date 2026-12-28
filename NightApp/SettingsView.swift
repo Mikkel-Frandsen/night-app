@@ -2,11 +2,13 @@ import SwiftUI
 
 struct SettingsView: View {
     let volume: SpeakerVolume
+    let purifier: PhilipsPurifier?
 
     @Environment(Preferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
     @State private var volumeError: String?
     @State private var addsLight = false
+    @State private var addsPurifier = false
 
     var body: some View {
         @Bindable var preferences = preferences
@@ -48,6 +50,22 @@ struct SettingsView: View {
                 } footer: {
                     Text("Dimming also turns on a light that is off.")
                 }
+
+                if let purifier {
+                    Section("Air purifier") {
+                        if let saved = preferences.purifier {
+                            NavigationLink {
+                                PurifierView(purifier: Binding { preferences.purifier ?? saved } set: {
+                                    preferences.purifier = $0
+                                }, control: purifier)
+                            } label: {
+                                LabeledContent(saved.name, value: saved.action.title)
+                            }
+                        } else {
+                            Button("Add Purifier", systemImage: "plus") { addsPurifier = true }
+                        }
+                    }
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -57,6 +75,9 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $addsLight) { AddLightView() }
+            .sheet(isPresented: $addsPurifier) {
+                if let purifier { AddPurifierView(control: purifier) }
+            }
         }
     }
 

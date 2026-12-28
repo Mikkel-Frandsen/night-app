@@ -25,6 +25,10 @@ final class Preferences {
         didSet { defaults.set(try? JSONEncoder().encode(lights), forKey: "lights") }
     }
 
+    var purifier: SavedPurifier? {
+        didSet { defaults.set(purifier.flatMap { try? JSONEncoder().encode($0) }, forKey: "purifier") }
+    }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -33,6 +37,7 @@ final class Preferences {
         volume = min(max(saved, Self.volumeRange.lowerBound), Self.volumeRange.upperBound)
         lights = defaults.data(forKey: "lights")
             .flatMap { try? JSONDecoder().decode([SavedLight].self, from: $0) } ?? []
+        purifier = defaults.data(forKey: "purifier").flatMap { try? JSONDecoder().decode(SavedPurifier.self, from: $0) }
     }
 }
 

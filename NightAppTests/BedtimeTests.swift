@@ -29,13 +29,16 @@ struct BedtimeTests {
     @Test func settingsAreRemembered() {
         let suite = UserDefaults(suiteName: UUID().uuidString)!
         let light = SavedLight(id: UUID(), name: "Lamp", action: .dim, brightness: 0.25)
+        let purifier = SavedPurifier(id: "1", name: "Purifier", action: .turbo)
         let first = Preferences(defaults: suite)
         first.volume = 0.015
         first.lights = [light]
+        first.purifier = purifier
 
         let second = Preferences(defaults: suite)
         #expect(second.volume == 0.015)
         #expect(second.lights == [light])
+        #expect(second.purifier == purifier)
     }
 
     /// The same bytes as HueBLE's set_effect(power=True, brightness=25).

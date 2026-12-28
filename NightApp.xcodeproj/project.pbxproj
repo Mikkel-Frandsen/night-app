@@ -241,6 +241,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Night;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Night connects to your Philips Hue bulbs over Bluetooth to dim them or turn them off at bedtime.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -259,6 +260,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Night;
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Night connects to your Philips Hue bulbs over Bluetooth to dim them or turn them off at bedtime.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

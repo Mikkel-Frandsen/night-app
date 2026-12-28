@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BedtimeView: View {
     let volume: SpeakerVolume
+    let purifier: PhilipsPurifier?
 
     @Environment(Preferences.self) private var preferences
     @Environment(Bedtime.self) private var bedtime
@@ -33,7 +34,7 @@ struct BedtimeView: View {
             .toolbar {
                 Button("Settings", systemImage: "gearshape") { showsSettings = true }
             }
-            .sheet(isPresented: $showsSettings) { SettingsView(volume: volume) }
+            .sheet(isPresented: $showsSettings) { SettingsView(volume: volume, purifier: purifier) }
         }
         .sensoryFeedback(trigger: bedtime.isRunning) { _, isRunning in
             isRunning ? .impact : (bedtime.hasFailure ? .error : .success)
@@ -68,12 +69,15 @@ struct BedtimeView: View {
     }
 
     private var summary: String {
-        let volume = "Volume to \(preferences.volume.percent)"
-        return switch preferences.lights.count {
-        case 0: "\(volume). Add your lights in Settings."
-        case 1: "\(volume) and \(preferences.lights[0].name)"
-        case let count: "\(volume) and \(count) lights"
+        var parts = ["Volume to \(preferences.volume.percent)"]
+        switch preferences.lights.count {
+        case 0: break
+        case 1: parts.append(preferences.lights[0].name)
+        case let count: parts.append("\(count) lights")
         }
+        if purifier != nil, let name = preferences.purifier?.name { parts.append(name) }
+        let summary = parts.formatted(.list(type: .and))
+        return preferences.lights.isEmpty ? "\(summary). Add your lights in Settings." : summary
     }
 }
 
@@ -107,7 +111,11 @@ private struct StepList: View {
 
     private func icon(_ step: Bedtime.Step) -> String {
         if step.failed { return "exclamationmark.triangle.fill" }
-        return step.kind == .volume ? "speaker.wave.1.fill" : "lightbulb.fill"
+        return switch step.kind {
+        case .volume: "speaker.wave.1.fill"
+        case .light: "lightbulb.fill"
+        case .purifier: "fan.fill"
+        }
     }
 }
 

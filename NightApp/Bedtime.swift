@@ -8,6 +8,11 @@ protocol LightControl {
     func apply(_ light: SavedLight) async throws -> LightResult
 }
 
+protocol PurifierControl {
+    /// Returns what the purifier is doing now, such as "Sleep".
+    func apply(_ purifier: SavedPurifier) async throws -> String
+}
+
 enum LightResult: Equatable {
     case turnedOff, dimmed(Double)
 
@@ -23,7 +28,7 @@ enum LightResult: Equatable {
 @Observable
 final class Bedtime {
     struct Step: Identifiable {
-        enum Kind { case volume, light }
+        enum Kind { case volume, light, purifier }
         enum Outcome: Equatable { case running, done(String), failed(String) }
 
         let id: String
@@ -40,10 +45,12 @@ final class Bedtime {
 
     @ObservationIgnored private let volume: VolumeControl
     @ObservationIgnored private let lights: LightControl
+    @ObservationIgnored private let purifier: PurifierControl?
 
-    init(volume: VolumeControl, lights: LightControl, steps: [Step] = []) {
+    init(volume: VolumeControl, lights: LightControl, purifier: PurifierControl? = nil, steps: [Step] = []) {
         self.volume = volume
         self.lights = lights
+        self.purifier = purifier
         self.steps = steps
     }
 
@@ -57,15 +64,20 @@ final class Bedtime {
 
         let level = preferences.volume
         let chosen = preferences.lights
+        let savedPurifier = purifier == nil ? nil : preferences.purifier
         steps = [Step(id: "volume", kind: .volume, name: "Volume")]
             + chosen.map { Step(id: $0.id.uuidString, kind: .light, name: $0.name) }
+            + (savedPurifier.map { [Step(id: "purifier", kind: .purifier, name: $0.name)] } ?? [])
 
-        // All at once, so a bulb that can't be reached never holds up the volume.
+        // All at once, so something that can't be reached never holds up the volume.
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.perform("volume") {
                 try await self.volume.set(level)
                 return level.percent
             } }
+            if let purifier, let savedPurifier {
+                group.addTask { await self.perform("purifier") { try await purifier.apply(savedPurifier) } }
+            }
             for light in chosen {
                 group.addTask { await self.perform(light.id.uuidString) {
                     try await self.lights.apply(light).text
